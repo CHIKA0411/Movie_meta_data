@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Script Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121212;
+            color: #E0E0E0;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .card {
+            background-color: #1E1E1E;
+            border: 1px solid #333;
+        }
+        .card-header {
+            background-color: #2D2D2D;
+        }
+        .animate-spin {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div class="container mx-auto p-8 rounded-lg shadow-lg card">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-extrabold text-white mb-2">🎬 Movie Script Analysis</h1>
+            <p class="text-lg text-gray-400">
+                Enter a movie title to get a simulated analysis of its scenes, characters, and mood.
+            </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4 mb-8">
+            <input type="text" id="movieInput" placeholder="e.g., '10 Cloverfield Lane'" class="w-full sm:w-80 p-3 rounded-lg bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300">
+            <button id="analyzeBtn" class="w-full sm:w-auto p-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-md transition-all duration-300">
+                Analyze Script
+            </button>
+        </div>
+
+        <div id="loading" class="hidden flex items-center justify-center text-blue-500 mb-4">
+            <svg class="animate-spin h-8 w-8 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>Analyzing...</span>
+        </div>
+
+        <div id="resultsContainer" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+        <div id="message" class="hidden text-center text-red-500 p-4 mt-4 rounded-lg bg-red-900 bg-opacity-30"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const movieInput = document.getElementById('movieInput');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const loadingIndicator = document.getElementById('loading');
+            const resultsContainer = document.getElementById('resultsContainer');
+            const messageDiv = document.getElementById('message');
+
+            const API_KEY = "AIzaSyD3ohPDdGBxpD7PGQ_XA8d15o3VVNOAdGU"; // Automatically provided
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+
+            function showLoading() {
+                loadingIndicator.classList.remove('hidden');
+                resultsContainer.classList.add('hidden');
+                messageDiv.classList.add('hidden');
+            }
+
+            function hideLoading() {
+                loadingIndicator.classList.add('hidden');
+            }
+
+            function displayResults(data) {
+                resultsContainer.innerHTML = '';
+                resultsContainer.classList.remove('hidden');
+
+                if (!data || !Array.isArray(data)) {
+                    showMessage('Invalid analysis data received.', 'text-red-500');
+                    return;
+                }
+
+                data.forEach(scene => {
+                    const card = document.createElement('div');
+                    card.className = 'card rounded-lg shadow-md p-6';
+                    card.innerHTML = `
+                        <div class="card-header rounded-t-lg -mx-6 -mt-6 p-4 mb-4">
+                            <h2 class="text-xl font-bold text-white">Scene: ${scene.scene_number}</h2>
+                        </div>
+                        <p class="text-sm text-gray-400 mb-2"><strong>Time:</strong> ${scene.start_time} - ${scene.end_time}</p>
+                        <p class="text-sm text-gray-400 mb-2"><strong>Location:</strong> ${scene.location}</p>
+                        <p class="text-sm text-gray-400 mb-2"><strong>Emotion:</strong> <span class="text-blue-400">${scene.emotion}</span></p>
+                        <div class="mt-4">
+                            <h3 class="text-sm font-semibold text-gray-300">Key Entities:</h3>
+                            <ul class="list-disc list-inside text-sm text-gray-400 ml-4">
+                                ${scene.entities.map(e => `<li>${e}</li>`).join('')}
+                            </ul>
+                        </div>
+                        <div class="mt-2">
+                            <h3 class="text-sm font-semibold text-gray-300">Keywords:</h3>
+                            <div class="flex flex-wrap gap-2 mt-1">
+                                ${scene.keywords.map(kw => `<span class="bg-gray-700 text-gray-300 text-xs px-2 py-1 rounded-full">${kw}</span>`).join('')}
+                            </div>
+                        </div>
+                    `;
+                    resultsContainer.appendChild(card);
+                });
+            }
+
+            function showMessage(msg, type = 'text-gray-400') {
+                messageDiv.textContent = msg;
+                messageDiv.className = `block text-center p-4 mt-4 rounded-lg bg-opacity-30 ${type === 'text-red-500' ? 'bg-red-900' : 'bg-green-900'}`;
+                messageDiv.classList.remove('hidden');
+            }
+
+            async function analyzeMovie() {
+                const movieTitle = movieInput.value.trim();
+                if (!movieTitle) {
+                    showMessage('Please enter a movie title.', 'text-red-500');
+                    return;
+                }
+
+                showLoading();
+
+                const systemPrompt = `You are a movie script analysis AI. Based on the user's movie title, generate a plausible, structured JSON analysis. Do not access external data. Create a fictional analysis with scene details, estimated timings, a few named entities, a main emotion, and some keywords. The analysis should be for 10-15 scenes. The JSON must follow this exact schema:
+                {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "scene_number": { "type": "NUMBER" },
+                            "start_time": { "type": "STRING" },
+                            "end_time": { "type": "STRING" },
+                            "location": { "type": "STRING" },
+                            "emotion": { "type": "STRING" },
+                            "entities": {
+                                "type": "ARRAY",
+                                "items": { "type": "STRING" }
+                            },
+                            "keywords": {
+                                "type": "ARRAY",
+                                "items": { "type": "STRING" }
+                            }
+                        }
+                    }
+                }`;
+
+                const userQuery = `Generate a movie script analysis for the movie titled '${movieTitle}'.`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    generationConfig: {
+                        responseMimeType: "application/json"
+                    }
+                };
+
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(`API Error: ${errorData.error.message}`);
+                    }
+
+                    const result = await response.json();
+                    const jsonString = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    const parsedData = JSON.parse(jsonString);
+                    displayResults(parsedData);
+                } catch (error) {
+                    console.error('Failed to get analysis:', error);
+                    showMessage(`Could not analyze the script. Please try again.`, 'text-red-500');
+                } finally {
+                    hideLoading();
+                }
+            }
+
+            analyzeBtn.addEventListener('click', analyzeMovie);
+            movieInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    analyzeMovie();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
